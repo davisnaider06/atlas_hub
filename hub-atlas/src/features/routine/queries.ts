@@ -27,7 +27,8 @@ export async function getRoutine(userId: string) {
   const hoje = new Date();
   const limite = new Date(hoje.getTime() - DIAS_PARA_FOLLOW_UP * 86_400_000);
 
-  const [tarefas, atrasadas, leadsParados, agendamentosHoje] = await Promise.all([
+  const [tarefas, atrasadas, leadsParados, agendamentosHoje, followups] =
+    await Promise.all([
     // tarefas de hoje
     prisma.task.findMany({
       where: {
@@ -75,12 +76,29 @@ export async function getRoutine(userId: string) {
       include: { contact: { select: { id: true, name: true } } },
       orderBy: { startsAt: "asc" },
     }),
+    // toques de follow-up vencidos ou de hoje
+    prisma.followUp.findMany({
+      where: {
+        assignedToId: userId,
+        status: "PENDING",
+        dueAt: { lte: fimDoDia(hoje) },
+      },
+      include: {
+        contact: { select: { id: true, name: true, company: true, phone: true } },
+      },
+      orderBy: { dueAt: "asc" },
+      take: 30,
+    }),
   ]);
 
   const total =
-    tarefas.length + atrasadas.length + leadsParados.length + agendamentosHoje.length;
+    tarefas.length +
+    atrasadas.length +
+    leadsParados.length +
+    agendamentosHoje.length +
+    followups.length;
 
-  return { tarefas, atrasadas, leadsParados, agendamentosHoje, total };
+  return { tarefas, atrasadas, leadsParados, agendamentosHoje, followups, total };
 }
 
 export type Routine = Awaited<ReturnType<typeof getRoutine>>;

@@ -11,6 +11,7 @@ import {
   IconTrendUp,
 } from "@/components/ui/icons";
 import { completeTask, createFollowUp } from "./actions";
+import { FollowUpQuick } from "@/features/followups/followup-quick";
 import type { Routine } from "./queries";
 
 const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -94,6 +95,15 @@ export function RoutineModal({ routine, nome }: { routine: Routine; nome: string
           </div>
           <Badge tone="brand">{dataCurta.format(new Date())}</Badge>
         </div>
+
+        {/* follow-ups do dia: o coração da rotina do SDR */}
+        {routine.followups.length > 0 && (
+          <Secao titulo="Follow-ups de hoje" tom="warning">
+            {routine.followups.map((fu) => (
+              <FollowUpQuick key={fu.id} item={fu} />
+            ))}
+          </Secao>
+        )}
 
         {/* atrasadas primeiro: são o que mais dói */}
         {routine.atrasadas.length > 0 && (

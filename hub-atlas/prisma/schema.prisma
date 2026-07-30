@@ -50,6 +50,7 @@ model User {
   googleAccount GoogleAccount?
   tasks         Task[]
   expenses      Expense[]
+  followUps     FollowUp[]
 
   // Leads/clientes de que este usuário (SDR) é responsável.
   ownedContacts Contact[] @relation("OwnedContacts")
@@ -155,6 +156,7 @@ model Contact {
   tasks        Task[]
   documents    Document[]
   contracts    Contract[]
+  followUps    FollowUp[]
 
   @@index([stageId])
   @@index([email])
@@ -345,6 +347,45 @@ enum DocumentCategory {
   CONTRACT
   PROPOSAL
   OTHER
+}
+
+enum FollowUpStatus {
+  PENDING
+  DONE
+}
+
+/// Desfecho de um toque de follow-up. Os três primeiros agendam o próximo
+/// toque; os dois últimos encerram a sequência.
+enum FollowUpOutcome {
+  NO_ANSWER // não atendeu
+  AWAITING // mandei mensagem, aguardando
+  WILL_RESPOND // ficou de responder
+  ENGAGED // respondeu / avançou (encerra: sucesso)
+  NOT_INTERESTED // sem interesse (encerra: perdido)
+}
+
+/// Um toque agendado de uma sequência de follow-up com um lead. Cada linha é um
+/// toque; ao registrar o desfecho, o próximo é criado automaticamente (até 12).
+model FollowUp {
+  id      String          @id @default(cuid())
+  step    Int // 1..12
+  dueAt   DateTime
+  status  FollowUpStatus  @default(PENDING)
+  outcome FollowUpOutcome? // preenchido quando DONE
+  notes   String?
+  doneAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  assignedToId String
+  assignedTo   User   @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
+
+  @@index([assignedToId, status, dueAt])
+  @@index([contactId])
 }
 
 model Document {

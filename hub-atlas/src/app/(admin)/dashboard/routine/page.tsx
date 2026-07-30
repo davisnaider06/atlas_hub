@@ -9,6 +9,7 @@ import { can, ROTULO_PAPEL } from "@/features/auth/permissions";
 import { getMembrosAtribuiveis, getRoutine } from "@/features/routine/queries";
 import { completeTask, createFollowUp, createTask } from "@/features/routine/actions";
 import { getContacts } from "@/features/crm/queries";
+import { FollowUpQuick } from "@/features/followups/followup-quick";
 
 const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const dataCurta = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
@@ -191,6 +192,34 @@ export default async function RoutinePage({
         </Card>
       ) : (
         <>
+          {routine.followups.length > 0 && (
+            <Card className="p-5">
+              <CardHeading
+                label="Cadência de contato"
+                title="Follow-ups de hoje"
+              />
+              {vendoOutro ? (
+                <ul className="mt-4 space-y-2">
+                  {routine.followups.map((fu) => (
+                    <li
+                      key={fu.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm"
+                    >
+                      <span className="truncate">{fu.contact.name}</span>
+                      <span className="text-xs text-subtle">Toque {fu.step}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {routine.followups.map((fu) => (
+                    <FollowUpQuick key={fu.id} item={fu} />
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
           {routine.atrasadas.length > 0 && (
             <Card className="p-5">
               <CardHeading label="Precisam de atenção" title="Atrasadas" />

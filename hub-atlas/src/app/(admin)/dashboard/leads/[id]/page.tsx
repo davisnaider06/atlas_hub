@@ -18,6 +18,8 @@ import { getClientContracts } from "@/features/finance/queries";
 import { ClientContracts } from "@/features/finance/client-contracts";
 import { OwnerSelect } from "@/features/crm/owner-select";
 import { getMembrosAtribuiveis } from "@/features/routine/queries";
+import { getContactFollowUps } from "@/features/followups/queries";
+import { FollowUpCard } from "@/features/followups/followup-card";
 
 function iniciais(nome: string) {
   return nome
@@ -48,6 +50,12 @@ export default async function ContactPage({
   // contratos: só pra quem vê financeiro e quando o contato já é cliente
   const mostrarFinanceiro = can(eu?.role, "finance.view") && contact.type === "CLIENT";
   const contratos = mostrarFinanceiro ? await getClientContracts(id) : [];
+
+  // follow-up faz sentido enquanto é lead (não com cliente já fechado)
+  const mostrarFollowUp = contact.type === "LEAD";
+  const followups = mostrarFollowUp
+    ? await getContactFollowUps(id)
+    : { toques: [], pendente: null };
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -91,6 +99,20 @@ export default async function ContactPage({
           />
         </div>
       </Card>
+
+      {/* follow-up (enquanto é lead) */}
+      {mostrarFollowUp && (
+        <Card className="p-5">
+          <CardHeading label="Cadência de contato" title="Follow-up" />
+          <div className="mt-4">
+            <FollowUpCard
+              contactId={contact.id}
+              toques={followups.toques}
+              pendente={followups.pendente}
+            />
+          </div>
+        </Card>
+      )}
 
       {/* documentos do contato */}
       <Card className="p-5">
