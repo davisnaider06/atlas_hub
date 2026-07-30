@@ -70,6 +70,12 @@ export function podeAcessarPainel(role: Role | undefined | null) {
   return can(role, "dashboard.view");
 }
 
+/** Pra onde a pessoa vai ao logar / ao abrir a raiz. Equipe cai no painel;
+ *  cliente cai no portal. Fonte única pra não espalhar essa decisão. */
+export function rotaInicial(role: Role | undefined | null) {
+  return podeAcessarPainel(role) ? "/dashboard" : "/portal";
+}
+
 export const ROTULO_PAPEL: Record<Role, string> = {
   OWNER: "Sócio",
   ADMIN: "Administrador",

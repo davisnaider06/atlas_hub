@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { getCurrentUser, touchLastSeen } from "@/features/auth/current-user";
 import { podeAcessarPainel, capacidadesDe } from "@/features/auth/permissions";
@@ -13,7 +13,8 @@ export default async function AdminLayout({
   await auth.protect();
 
   const dbUser = await getCurrentUser();
-  if (!podeAcessarPainel(dbUser?.role)) notFound();
+  // cliente não opera o painel — manda pro portal em vez de dar 404
+  if (!podeAcessarPainel(dbUser?.role)) redirect("/portal");
 
   // registra o acesso (throttled) — alimenta o "acessou o Hub" no desempenho
   await touchLastSeen(dbUser);

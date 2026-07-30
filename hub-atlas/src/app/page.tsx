@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser } from "@/features/auth/current-user";
+import { rotaInicial } from "@/features/auth/permissions";
 import { buttonClasses } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -35,6 +38,12 @@ const recursos = [
 export default async function Home() {
   const { userId } = await auth();
 
+  // já logado? nada de landing — vai direto pro painel (ou portal, se cliente)
+  if (userId) {
+    const dbUser = await getCurrentUser();
+    redirect(rotaInicial(dbUser?.role));
+  }
+
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex h-16 items-center gap-3 px-5 pt-[env(safe-area-inset-top)] sm:px-7">
@@ -46,15 +55,9 @@ export default async function Home() {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          {userId ? (
-            <Link href="/dashboard" className={buttonClasses("primary")}>
-              Ir para o painel
-            </Link>
-          ) : (
-            <Link href="/sign-in" className={buttonClasses("secondary")}>
-              Entrar
-            </Link>
-          )}
+          <Link href="/sign-in" className={buttonClasses("secondary")}>
+            Entrar
+          </Link>
         </div>
       </header>
 
@@ -73,16 +76,14 @@ export default async function Home() {
           próprio para seus clientes acompanharem tudo.
         </p>
 
-        {!userId && (
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/sign-up" className={buttonClasses("primary", "px-6 py-2.5")}>
-              Criar conta
-            </Link>
-            <Link href="/sign-in" className={buttonClasses("secondary", "px-6 py-2.5")}>
-              Entrar
-            </Link>
-          </div>
-        )}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/sign-up" className={buttonClasses("primary", "px-6 py-2.5")}>
+            Criar conta
+          </Link>
+          <Link href="/sign-in" className={buttonClasses("secondary", "px-6 py-2.5")}>
+            Entrar
+          </Link>
+        </div>
 
         <div className="mt-16 grid w-full max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {recursos.map((r) => {
