@@ -14,37 +14,57 @@ export async function getSdrMetrics(ref: Date = new Date()) {
   const inicioMes = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const fimMes = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
 
-  const [sdrs, contatos, reunioes, contratos] = await Promise.all([
-    prisma.user.findMany({
-      where: { role: { in: ["OWNER", "ADMIN", "MEMBER"] } },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        salesTargetCents: true,
-        commissionPercent: true,
-      },
-      orderBy: [{ name: "asc" }, { email: "asc" }],
-    }),
-    prisma.contact.findMany({
-      where: { ownerId: { not: null } },
-      select: { ownerId: true, type: true },
-    }),
-    prisma.appointment.findMany({
-      where: { startsAt: { gte: inicioMes, lt: fimMes }, status: { not: "CANCELED" } },
-      select: { assignedToId: true },
-    }),
-    prisma.contract.findMany({
-      where: { createdAt: { gte: inicioMes, lt: fimMes } },
-      select: {
-        type: true,
-        totalCents: true,
-        monthlyCents: true,
-        contact: { select: { ownerId: true } },
-      },
-    }),
-  ]);
+  const [sdrs, contatos, reunioes, contratos, followupsFeitos, followupsAtrasados, tarefasFeitas] =
+    await Promise.all([
+      prisma.user.findMany({
+        where: { role: { in: ["OWNER", "ADMIN", "MEMBER"] } },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          salesTargetCents: true,
+          commissionPercent: true,
+          lastSeenAt: true,
+        },
+        orderBy: [{ name: "asc" }, { email: "asc" }],
+      }),
+      prisma.contact.findMany({
+        where: { ownerId: { not: null } },
+        select: { ownerId: true, type: true },
+      }),
+      prisma.appointment.findMany({
+        where: { startsAt: { gte: inicioMes, lt: fimMes }, status: { not: "CANCELED" } },
+        select: { assignedToId: true },
+      }),
+      prisma.contract.findMany({
+        where: { createdAt: { gte: inicioMes, lt: fimMes } },
+        select: {
+          type: true,
+          totalCents: true,
+          monthlyCents: true,
+          contact: { select: { ownerId: true } },
+        },
+      }),
+      // toques de follow-up concluídos no mês (atividade real de prospecção)
+      prisma.followUp.groupBy({
+        by: ["assignedToId"],
+        where: { status: "DONE", doneAt: { gte: inicioMes, lt: fimMes } },
+        _count: { _all: true },
+      }),
+      // toques vencidos ainda em aberto (o que está atrasado na régua)
+      prisma.followUp.groupBy({
+        by: ["assignedToId"],
+        where: { status: "PENDING", dueAt: { lt: ref } },
+        _count: { _all: true },
+      }),
+      // tarefas da rotina concluídas no mês
+      prisma.task.groupBy({
+        by: ["assignedToId"],
+        where: { status: "DONE", doneAt: { gte: inicioMes, lt: fimMes } },
+        _count: { _all: true },
+      }),
+    ]);
 
   type Agg = { leads: number; clientes: number; reunioes: number; vendas: number };
   const porSdr = new Map<string, Agg>();
@@ -71,6 +91,17 @@ export async function getSdrMetrics(ref: Date = new Date()) {
     acc(oid).vendas += v;
   }
 
+  const contarPorSdr = (
+    grupos: { assignedToId: string; _count: { _all: number } }[],
+  ) => {
+    const m = new Map<string, number>();
+    for (const g of grupos) m.set(g.assignedToId, g._count._all);
+    return m;
+  };
+  const feitosMap = contarPorSdr(followupsFeitos);
+  const atrasadosMap = contarPorSdr(followupsAtrasados);
+  const tarefasMap = contarPorSdr(tarefasFeitas);
+
   return sdrs.map((s) => {
     const x = porSdr.get(s.id) ?? { leads: 0, clientes: 0, reunioes: 0, vendas: 0 };
     const meta = s.salesTargetCents;
@@ -79,7 +110,16 @@ export async function getSdrMetrics(ref: Date = new Date()) {
       s.commissionPercent != null
         ? Math.round((x.vendas * s.commissionPercent) / 100)
         : null;
-    return { ...s, ...x, meta, progresso, comissao };
+    return {
+      ...s,
+      ...x,
+      meta,
+      progresso,
+      comissao,
+      followupsFeitos: feitosMap.get(s.id) ?? 0,
+      followupsAtrasados: atrasadosMap.get(s.id) ?? 0,
+      tarefasConcluidas: tarefasMap.get(s.id) ?? 0,
+    };
   });
 }
 

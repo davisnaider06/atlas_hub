@@ -18,7 +18,7 @@ export async function getFinanceSummary() {
   const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
   const em30dias = new Date(hoje.getTime() + 30 * 86_400_000);
 
-  const [pendentes, pagasNoMes, recorrentes] = await Promise.all([
+  const [pendentes, pagasNoMes, recorrentes, projetos] = await Promise.all([
     prisma.installment.findMany({
       where: { status: "PENDING" },
       select: { amountCents: true, dueDate: true },
@@ -30,6 +30,11 @@ export async function getFinanceSummary() {
     prisma.contract.findMany({
       where: { type: "RECURRING", status: "ACTIVE" },
       select: { monthlyCents: true },
+    }),
+    // faturamento fechado = soma dos projetos (ONE_OFF), fora os cancelados
+    prisma.contract.aggregate({
+      _sum: { totalCents: true },
+      where: { type: "ONE_OFF", status: { not: "CANCELED" } },
     }),
   ]);
 
@@ -46,6 +51,7 @@ export async function getFinanceSummary() {
   }
 
   return {
+    faturamento: projetos._sum.totalCents ?? 0,
     recebidoMes: pagasNoMes.reduce((s, p) => s + p.amountCents, 0),
     aReceber,
     atrasado,

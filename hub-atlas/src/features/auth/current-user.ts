@@ -44,6 +44,28 @@ export const getCurrentUser = cache(async () => {
   });
 });
 
+/** Marca que a pessoa abriu o painel agora — base do rastreio de atividade no
+ *  desempenho dos SDRs. Escreve no máximo a cada ~10 min pra não bater no banco
+ *  a cada navegação. Silencioso: nunca deve derrubar o carregamento da página. */
+const JANELA_ATIVIDADE_MS = 10 * 60 * 1000;
+export async function touchLastSeen(
+  user: { id: string; lastSeenAt: Date | null } | null,
+) {
+  if (!user) return;
+  const agora = Date.now();
+  if (user.lastSeenAt && agora - user.lastSeenAt.getTime() < JANELA_ATIVIDADE_MS) {
+    return;
+  }
+  try {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastSeenAt: new Date(agora) },
+    });
+  } catch {
+    // rastreio é secundário; ignora falha transitória de banco
+  }
+}
+
 /** Server Functions são alcançáveis por POST direto, não só pela UI protegida
  *  pelo layout — todo mutation precisa checar a capacidade de novo aqui. */
 export async function requireCapability(cap: Capability) {

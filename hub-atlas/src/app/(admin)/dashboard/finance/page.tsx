@@ -88,12 +88,29 @@ export default async function FinancePage({
         </p>
       </div>
 
-      {/* resumo */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Recebido no mês" valorCents={resumo.recebidoMes} tom="success" />
-        <StatTile label="A receber" valorCents={resumo.aReceber} />
-        <StatTile label="Atrasado" valorCents={resumo.atrasado} tom="danger" />
-        <StatTile label="Recorrente / mês (MRR)" valorCents={resumo.mrr} tom="brand" />
+      {/* resumo: faturamento em destaque + fluxo do mês */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="relative overflow-hidden p-5 lg:col-span-1">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-brand/20 blur-3xl"
+          />
+          <p className="text-xs text-subtle">Faturamento fechado</p>
+          <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-brand">
+            {formatarCentavos(resumo.faturamento)}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            soma dos projetos fechados{" "}
+            {resumo.mrr > 0 && `· ${formatarCentavos(resumo.mrr)}/mês recorrente`}
+          </p>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-4 lg:col-span-2">
+          <StatTile label="Recebido no mês" valorCents={resumo.recebidoMes} tom="success" />
+          <StatTile label="A receber" valorCents={resumo.aReceber} />
+          <StatTile label="Atrasado" valorCents={resumo.atrasado} tom="danger" />
+          <StatTile label="Recorrente / mês (MRR)" valorCents={resumo.mrr} tom="brand" />
+        </div>
       </div>
 
       {/* abas */}

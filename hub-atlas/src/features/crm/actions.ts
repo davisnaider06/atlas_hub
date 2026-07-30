@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/features/auth/current-user";
 import { tipoParaEstagio } from "./stage-rules";
 import { paraCentavos } from "./money";
+import { ensureContractFromClose } from "@/features/finance/from-close";
 
 function optionalString(value: FormDataEntryValue | null) {
   const trimmed = String(value ?? "").trim();
@@ -50,6 +51,9 @@ export async function createContact(formData: FormData) {
     data: { ...data, type, ownerId: user.id },
   });
 
+  // fechou com valor? gera o contrato no financeiro
+  await ensureContractFromClose(contact.id);
+
   revalidarCrm(contact.id);
   redirect(`/dashboard/leads/${contact.id}`);
 }
@@ -81,6 +85,9 @@ export async function updateContact(id: string, formData: FormData) {
   const type = await tipoParaEstagio(data.stageId);
 
   await prisma.contact.update({ where: { id }, data: { ...data, type } });
+
+  // fechou com valor? gera o contrato no financeiro (não duplica se já existir)
+  await ensureContractFromClose(id);
 
   revalidarCrm(id);
   redirect(`/dashboard/leads/${id}`);

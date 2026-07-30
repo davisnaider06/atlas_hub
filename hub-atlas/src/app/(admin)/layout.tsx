@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { getCurrentUser } from "@/features/auth/current-user";
+import { getCurrentUser, touchLastSeen } from "@/features/auth/current-user";
 import { podeAcessarPainel, capacidadesDe } from "@/features/auth/permissions";
 import { Sidebar } from "./_components/sidebar";
 import { Topbar } from "./_components/topbar";
@@ -14,6 +14,9 @@ export default async function AdminLayout({
 
   const dbUser = await getCurrentUser();
   if (!podeAcessarPainel(dbUser?.role)) notFound();
+
+  // registra o acesso (throttled) — alimenta o "acessou o Hub" no desempenho
+  await touchLastSeen(dbUser);
 
   // capacidades do usuário, direto da matriz (o menu esconde o que ele não pode)
   const caps = capacidadesDe(dbUser?.role);

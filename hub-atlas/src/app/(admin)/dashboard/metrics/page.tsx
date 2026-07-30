@@ -19,6 +19,16 @@ function iniciais(t: string) {
     .join("");
 }
 
+/** Rótulo simples de "quando acessou o Hub pela última vez". */
+function atividade(lastSeenAt: Date | null): { texto: string; tom: "on" | "warm" | "off" } {
+  if (!lastSeenAt) return { texto: "nunca acessou", tom: "off" };
+  const dias = Math.floor((Date.now() - lastSeenAt.getTime()) / 86_400_000);
+  if (dias <= 0) return { texto: "acessou hoje", tom: "on" };
+  if (dias === 1) return { texto: "acessou ontem", tom: "warm" };
+  if (dias <= 7) return { texto: `há ${dias} dias`, tom: "warm" };
+  return { texto: `há ${dias} dias`, tom: "off" };
+}
+
 export default async function MetricsPage() {
   const eu = await getCurrentUser();
   if (!can(eu?.role, "metrics.view")) notFound();
@@ -47,6 +57,15 @@ export default async function MetricsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           {sdrs.map((m) => {
             const bateu = m.progresso >= 100;
+            const ativ = atividade(m.lastSeenAt);
+            const corAtiv =
+              ativ.tom === "on"
+                ? "bg-success/15 text-success"
+                : ativ.tom === "warm"
+                  ? "bg-amber-500/15 text-amber-500"
+                  : "bg-danger/15 text-danger";
+            const corPonto =
+              ativ.tom === "on" ? "bg-success" : ativ.tom === "warm" ? "bg-amber-500" : "bg-danger";
             return (
               <Card key={m.id} className="p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -56,7 +75,20 @@ export default async function MetricsPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{m.name ?? m.email}</p>
-                      <p className="text-xs text-subtle">{ROTULO_PAPEL[m.role]}</p>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <span className="text-xs text-subtle">{ROTULO_PAPEL[m.role]}</span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium ${corAtiv}`}
+                          title={
+                            m.lastSeenAt
+                              ? `Último acesso ao Hub: ${m.lastSeenAt.toLocaleString("pt-BR")}`
+                              : "Ainda não entrou no Hub"
+                          }
+                        >
+                          <span className={`size-1.5 rounded-full ${corPonto}`} />
+                          {ativ.texto}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <GoalEditor
@@ -110,6 +142,28 @@ export default async function MetricsPage() {
                   <div>
                     <p className="text-lg font-semibold tabular-nums">{m.reunioes}</p>
                     <p className="text-xs text-subtle">reuniões/mês</p>
+                  </div>
+                </div>
+
+                {/* esforço de prospecção no mês */}
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums">{m.followupsFeitos}</p>
+                    <p className="text-xs text-subtle">follow-ups</p>
+                  </div>
+                  <div>
+                    <p
+                      className={`text-lg font-semibold tabular-nums ${
+                        m.followupsAtrasados > 0 ? "text-danger" : ""
+                      }`}
+                    >
+                      {m.followupsAtrasados}
+                    </p>
+                    <p className="text-xs text-subtle">atrasados</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums">{m.tarefasConcluidas}</p>
+                    <p className="text-xs text-subtle">tarefas ok</p>
                   </div>
                 </div>
               </Card>
