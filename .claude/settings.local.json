@@ -12,7 +12,22 @@
       "Read(//c/Program Files \\\\\\(x86\\\\\\)/Google/Cloud SDK/google-cloud-sdk/bin/**)",
       "Read(//c/Program Files/Google/Cloud SDK/google-cloud-sdk/bin/**)",
       "Bash(\"/c/Users/davi.snaider/AppData/Local/Google/Cloud SDK/google-cloud-sdk/bin/gcloud\" --version)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(oci --version)",
+      "Bash(py --version)",
+      "Bash(pip --version)",
+      "PowerShell(Tee-Object *)",
+      "PowerShell($py = \"C:\\\\Users\\\\davi.snaider\\\\lib\\\\oracle-cli\\\\Scripts\\\\python.exe\"; if \\(Test-Path $py\\) { & $py -m pip install oci_cli --upgrade --disable-pip-version-check 2>&1 | Select-Object -Last 30 } else { Write-Output \"venv python NAO existe em $py\"; Get-ChildItem \"C:\\\\Users\\\\davi.snaider\\\\lib\\\\oracle-cli\" -ErrorAction SilentlyContinue })",
+      "PowerShell($base = \"C:\\\\Users\\\\davi.snaider\\\\Python\\\\python.exe\"; Write-Output \"Criando venv em C:\\\\oci ...\"; & $base -m venv C:\\\\oci 2>&1 | Out-String; if \\(Test-Path \"C:\\\\oci\\\\Scripts\\\\python.exe\"\\) { Write-Output \"venv OK\" } else { Write-Output \"FALHOU criar venv\" })",
+      "PowerShell(New-Item *)",
+      "PowerShell($env:TMP=\"C:\\\\t\"; $env:TEMP=\"C:\\\\t\"; & \"C:\\\\oci\\\\Scripts\\\\python.exe\" -m pip install oci --disable-pip-version-check --no-cache-dir 2>&1 | Select-Object -Last 5; Write-Output \"=== TESTE IMPORT ===\"; & \"C:\\\\oci\\\\Scripts\\\\python.exe\" -c \"import oci; print\\('oci SDK versao', oci.__version__\\)\")",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\DAVI~1.SNA\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-davi-snaider-Documents-atlas-hub\\\\55767a82-a42b-4f3c-90eb-f4693f0af4f6\\\\scratchpad\\\\setup_auth.py\")",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\DAVI~1.SNA\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-davi-snaider-Documents-atlas-hub\\\\55767a82-a42b-4f3c-90eb-f4693f0af4f6\\\\scratchpad\\\\launch_retry.py\" 2>&1 | Where-Object { $_ -notmatch 'CryptographyDeprecationWarning|from cryptography' })",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\davi.snaider\\\\atlas-vps\\\\describe.py\" 2>&1 | Where-Object { $_ -notmatch 'CryptographyDeprecationWarning|from cryptography' })",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\davi.snaider\\\\atlas-vps\\\\try_a1.py\" 2>&1 | Where-Object { $_ -notmatch 'CryptographyDeprecationWarning|from cryptography' })",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\davi.snaider\\\\atlas-vps\\\\poll_shape.py\" 2>&1 | Where-Object { $_ -notmatch 'CryptographyDeprecationWarning|from cryptography' })",
+      "PowerShell(& \"C:\\\\oci\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\davi.snaider\\\\atlas-vps\\\\check_key.py\" 2>&1 | Where-Object { $_ -notmatch 'CryptographyDeprecationWarning|from cryptography' })",
+      "PowerShell($vmKey = \"AAAAB3NzaC1yc2EAAAADAQABAAABAQC+TgYKoKIwUiR21aTLPCyiu/LTU5msOpjdMh8cEGcGTpE5iQMIoAi1owUVq4lFDpXoktON15NvrKXU/qKtx1Z4lAlBonfl7KrFI0meCuct7PXy1BguNNE1CFk7GHrTgNrdWGaBK308Tcx5FjQ/EbxPsr2jJoZso7CyCIgQ9I7OpDI01IMfZd94ElkowrPAa8v/c0H77O8KQw3R0ERsB+udqtTRD68Zm+CQNgtk1qH2YgYtynSKyX+hp7b6jj33fPUU9qO4zbPwHxUqPs9Rvjk8wqDfJvqD4e5hFUElXhOCNWiCsDikJ1+SmwX6MEFIgrS1NHRTQYwNiwOK5PAQhRbt\"; foreach \\($p in @\\(\"$env:USERPROFILE\\\\Downloads\\\\ssh-key-2026-07-17.key.pub\",\"$env:USERPROFILE\\\\Downloads\\\\ssh-key-2026-07-17.key \\(1\\).pub\"\\)\\) { $c = Get-Content $p -Raw; $m = $c.Contains\\($vmKey\\); Write-Output \\(\"{0}  ->  {1}\" -f $p, $\\(if\\($m\\){'BATE \\(use a private key deste par\\)'}else{'nao bate'}\\)\\) })"
     ]
   }
 }
