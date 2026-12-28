@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Capability } from "@/features/auth/permissions";
 import {
+  IconAgents,
   IconChevronLeft,
   IconClients,
   IconContacts,
@@ -39,6 +40,17 @@ const sections: { title: string; items: NavItem[] }[] = [
       { href: "/dashboard/clients", label: "Clientes", icon: IconClients },
       { href: "/dashboard/pipeline", label: "Pipeline", icon: IconPipeline },
       { href: "/dashboard/appointments", label: "Agendamentos", icon: IconSchedule },
+    ],
+  },
+  {
+    title: "Micro agency",
+    items: [
+      {
+        href: "/dashboard/agency",
+        label: "Agentes de IA",
+        icon: IconAgents,
+        cap: "agency.manage",
+      },
     ],
   },
   {

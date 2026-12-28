@@ -40,8 +40,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Login do portal: este usuário É o acesso de um Contact (cliente).
-  contact   Contact?      @relation("PortalUser", fields: [contactId], references: [id])
-  contactId String?       @unique
+  contact   Contact?   @relation("PortalUser", fields: [contactId], references: [id])
+  contactId String?    @unique
   documents Document[]
 
   // agendamentos em que este usuário é o atendente
@@ -89,7 +89,7 @@ model GoogleAccount {
   accessToken  String
   refreshToken String
   // quando o accessToken expira; usamos o refreshToken pra renovar
-  expiresAt DateTime
+  expiresAt    DateTime
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -160,6 +160,8 @@ model Contact {
   documents    Document[]
   contracts    Contract[]
   followUps    FollowUp[]
+  /// Vendas da micro agency que viraram este cliente.
+  agencySales  AgencySale[]
 
   @@index([stageId])
   @@index([email])
@@ -217,8 +219,8 @@ enum InstallmentStatus {
 /// código (vencimento passou + ainda PENDING), pra não precisar de um cron
 /// virando status todo dia.
 model Installment {
-  id     String            @id @default(cuid())
-  number Int
+  id          String            @id @default(cuid())
+  number      Int
   amountCents Int
   dueDate     DateTime
   status      InstallmentStatus @default(PENDING)
@@ -370,10 +372,10 @@ enum FollowUpOutcome {
 /// Um toque agendado de uma sequência de follow-up com um lead. Cada linha é um
 /// toque; ao registrar o desfecho, o próximo é criado automaticamente (até 12).
 model FollowUp {
-  id      String          @id @default(cuid())
+  id      String           @id @default(cuid())
   step    Int // 1..12
   dueAt   DateTime
-  status  FollowUpStatus  @default(PENDING)
+  status  FollowUpStatus   @default(PENDING)
   outcome FollowUpOutcome? // preenchido quando DONE
   notes   String?
   doneAt  DateTime?
@@ -420,4 +422,379 @@ model Document {
 
   @@index([contactId])
   @@index([scope, category])
+}
+
+// ---------------------------------------------------------------------------
+// MICRO AGENCY: time de agentes de IA.
+//
+// O Hub mostra, registra e decide; quem trabalha são os agentes, que rodam fora
+// e conversam por /api/agency/v1. Se o Hub fosse também o motor, um erro de tela
+// poderia parar o atendimento.
+//
+// O que descreve um agente (instruções, parâmetros, permissões) é DADO, não
+// código: mudar a especificação é editar na tela, sem migration nem deploy.
+// ---------------------------------------------------------------------------
+
+enum AgencyArea {
+  MANAGEMENT
+  MARKETING
+  SALES
+}
+
+enum AgencyAgentStatus {
+  /// Ainda sendo especificado: não recebe tarefa.
+  SETUP
+  ACTIVE
+  PAUSED
+  /// Parou sozinho (falhas seguidas ou teto de gasto). Só uma pessoa religa.
+  FAILED
+}
+
+model AgencyAgent {
+  id     String            @id @default(cuid())
+  /// Identificador estável usado na API (ex: "copywriter").
+  slug   String            @unique
+  name   String
+  role   String
+  area   AgencyArea
+  status AgencyAgentStatus @default(SETUP)
+  order  Int               @default(0)
+
+  /// Onde roda (texto livre: "opus-agents", "projeto no Claude").
+  runsOn  String?
+  /// Rotina em texto livre ("segunda, 8h").
+  routine String?
+
+  instructions   String   @default("")
+  /// Lista [{ label, value }]. É JSON porque cada agente tem os seus parâmetros
+  /// e eles mudam toda semana.
+  params         Json     @default("[]")
+  /// O que a chave do agente pode fazer na API (ver scopes.ts).
+  scopes         String[]
+  /// true = o resultado das tarefas passa por uma pessoa antes de seguir.
+  needsApproval  Boolean  @default(true)
+  /// Teto de gasto por dia, em milionésimos de dólar. Nulo = sem teto.
+  dailyCapMicros Int?
+
+  /// Sobe a cada mudança de especificação. As execuções guardam a versão usada.
+  version             Int @default(1)
+  consecutiveFailures Int @default(0)
+
+  /// Só o hash: a chave em claro aparece uma única vez, ao ser gerada.
+  apiKeyHash   String?   @unique
+  apiKeyPrefix String?
+  lastSeenAt   DateTime?
+
+  /// Quem recebe a tarefa seguinte quando uma deste agente é concluída.
+  nextAgentId String?
+  nextAgent   AgencyAgent?  @relation("AgencyFlow", fields: [nextAgentId], references: [id], onDelete: SetNull)
+  previous    AgencyAgent[] @relation("AgencyFlow")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions  AgencyAgentVersion[]
+  tasks     AgencyTask[]
+  runs      AgencyRun[]
+  decisions AgencyDecision[]
+  leads     AgencyLead[]
+  sales     AgencySale[]
+}
+
+/// Foto da especificação a cada mudança: permite comparar e voltar.
+model AgencyAgentVersion {
+  id        String   @id @default(cuid())
+  version   Int
+  /// { instructions, params, scopes, needsApproval, routine, dailyCapMicros }
+  spec      Json
+  note      String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  agentId String
+  agent   AgencyAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, version])
+}
+
+enum AgencyTaskStatus {
+  TODO
+  DOING
+  /// Entregue, esperando uma pessoa aprovar.
+  WAITING
+  DONE
+  FAILED
+  CANCELED
+}
+
+model AgencyTask {
+  id       String           @id @default(cuid())
+  title    String
+  /// Tipo livre: "pauta", "roteiro", "video", "pesquisa"...
+  kind     String?
+  status   AgencyTaskStatus @default(TODO)
+  /// O que o agente recebe.
+  brief    String           @default("")
+  /// O que ele entregou.
+  result   String?
+  /// Link ou caminho do arquivo entregue.
+  link     String?
+  /// Pedido de ajuste de quem revisou; o agente lê na próxima tentativa.
+  feedback String?
+  error    String?
+  attempts Int              @default(0)
+
+  dueAt     DateTime?
+  startedAt DateTime?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  /// "<agente que enviou>:<id que ele escolheu>". Reenvio não duplica.
+  idempotencyKey String? @unique
+  createdBy      String?
+
+  agentId String
+  agent   AgencyAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  /// Tarefa que originou esta (roteiro -> vídeo). Permite achar onde um erro entrou.
+  parentId String?
+  parent   AgencyTask?  @relation("AgencyTaskChain", fields: [parentId], references: [id], onDelete: SetNull)
+  children AgencyTask[] @relation("AgencyTaskChain")
+
+  runs      AgencyRun[]
+  decisions AgencyDecision[]
+
+  @@index([agentId, status, createdAt])
+  @@index([status, updatedAt])
+  @@index([parentId])
+}
+
+enum AgencyRunStatus {
+  RUNNING
+  SUCCESS
+  ERROR
+}
+
+/// Uma execução: quanto durou, quanto custou, com que versão das instruções.
+model AgencyRun {
+  id           String          @id @default(cuid())
+  status       AgencyRunStatus @default(RUNNING)
+  summary      String?
+  error        String?
+  costMicros   Int             @default(0)
+  agentVersion Int
+  startedAt    DateTime        @default(now())
+  finishedAt   DateTime?
+
+  idempotencyKey String? @unique
+
+  agentId String
+  agent   AgencyAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  taskId  String?
+  task    AgencyTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, startedAt])
+  @@index([taskId])
+  @@index([startedAt])
+}
+
+enum AgencyDecisionType {
+  /// Cliente precisa de uma pessoa. Avisa no WhatsApp na hora.
+  CUSTOMER
+  /// Algo parou. Avisa no WhatsApp na hora.
+  STOPPED
+  /// Entrega ou venda esperando ok. Fica na fila.
+  APPROVAL
+}
+
+enum AgencyDecisionStatus {
+  OPEN
+  ANSWERED
+}
+
+model AgencyDecision {
+  id      String               @id @default(cuid())
+  type    AgencyDecisionType
+  status  AgencyDecisionStatus @default(OPEN)
+  title   String
+  /// O que estava escrito quando a pessoa decidiu. Não muda depois de aberta.
+  detail  String               @default("")
+  link    String?
+  /// Opções livres quando o agente faz uma pergunta. Vazio = botões do tipo.
+  options String[]
+
+  answer     String?
+  note       String?
+  answeredBy String?
+  answeredAt DateTime?
+
+  notifiedAt  DateTime?
+  notifyError String?
+
+  createdAt DateTime @default(now())
+
+  idempotencyKey String? @unique
+
+  agentId String
+  agent   AgencyAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  taskId  String?
+  task    AgencyTask? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  leadId  String?
+  lead    AgencyLead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  saleId  String?
+  sale    AgencySale? @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([agentId])
+}
+
+enum AgencyLeadStage {
+  FOUND
+  CONTACTED
+  REPLIED
+  QUALIFIED
+  OFFERED
+  WON
+  LOST
+  /// Pediu para não ser contatado. Nenhum agente mexe mais.
+  DO_NOT_CONTACT
+}
+
+/// Lead da micro agency. Fica fora de Contact de propósito: a prospecção gera
+/// centenas de empresas frias que poluiriam o CRM, a rotina e as métricas dos
+/// SDRs. Quando a venda é paga, vira Contact com contrato no Financeiro.
+model AgencyLead {
+  id         String          @id @default(cuid())
+  stage      AgencyLeadStage @default(FOUND)
+  company    String?
+  person     String?
+  /// Só dígitos com DDI (normalizarTelefone), pra casar com o WhatsApp.
+  phone      String?         @unique
+  /// Sem "@", minúsculo.
+  instagram  String?         @unique
+  email      String?
+  /// De onde veio o dado (LGPD: origem do contato precisa ser rastreável).
+  source     String?
+  /// A pessoa autorizou o contato (chamou, respondeu, deixou o número).
+  consent    Boolean         @default(false)
+  pain       String?
+  summary    String?
+  /// Mensagem de abordagem escrita pelo Prospector, para uma pessoa enviar.
+  outreach   String?
+  lossReason String?
+  /// Uma pessoa assumiu: agentes só leem até ela devolver.
+  humanOwned Boolean         @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Agente que trouxe o lead.
+  agentId String?
+  agent   AgencyAgent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  events    AgencyLeadEvent[]
+  sales     AgencySale[]
+  decisions AgencyDecision[]
+
+  @@index([stage, updatedAt])
+}
+
+model AgencyLeadEvent {
+  id        String   @id @default(cuid())
+  text      String
+  author    String
+  createdAt DateTime @default(now())
+
+  leadId String
+  lead   AgencyLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+enum AgencyOfferStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+/// Item do catálogo que o Closer pode vender. Só pessoas editam.
+model AgencyOffer {
+  id     String            @id @default(cuid())
+  slug   String            @unique
+  name   String
+  status AgencyOfferStatus @default(DRAFT)
+  order  Int               @default(0)
+
+  audience     String?
+  includes     String?
+  excludes     String?
+  deliveryTime String?
+  clientSends  String?
+  cancellation String?
+
+  /// Implantação ou preço único / mensalidade. Centavos.
+  setupCents   Int?
+  monthlyCents Int?
+  /// false = o agente qualifica e marca reunião, sem fechar.
+  sellsAlone   Boolean @default(false)
+
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sales AgencySale[]
+}
+
+enum AgencySaleStatus {
+  /// Esperando ok de uma pessoa antes de cobrar.
+  REVIEW
+  AWAITING_PAYMENT
+  PAID
+  CANCELED
+}
+
+model AgencySale {
+  id     String           @id @default(cuid())
+  status AgencySaleStatus @default(REVIEW)
+
+  /// Copiados da oferta no momento da venda: mudar o catálogo não muda a venda.
+  offerVersion Int
+  offerName    String
+  setupCents   Int?
+  monthlyCents Int?
+
+  notes     String?
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  idempotencyKey String? @unique
+
+  leadId    String
+  lead      AgencyLead   @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  offerId   String
+  offer     AgencyOffer  @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  /// Nulo = registrada por uma pessoa.
+  agentId   String?
+  agent     AgencyAgent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  /// Cliente criado no CRM quando a venda foi paga.
+  contactId String?
+  contact   Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  decisions AgencyDecision[]
+
+  @@index([status, createdAt])
+  @@index([leadId])
+}
+
+/// Linha única (id = "default").
+model AgencySettings {
+  id               String   @id @default("default")
+  /// Botão de desligar geral.
+  allPaused        Boolean  @default(false)
+  ownerWhatsapp    String?
+  /// As primeiras N vendas de agente passam por uma pessoa.
+  reviewFirstSales Int      @default(10)
+  updatedAt        DateTime @updatedAt
 }

@@ -16,6 +16,7 @@ export type Capability =
   | "crm.manage" // criar/editar/excluir leads e clientes
   | "crm.view"
   | "appointments.manage"
+  | "agency.manage" // time de agentes de IA da micro agency: SÓ sócios
   | "dashboard.view";
 
 const MATRIZ: Record<Role, Capability[]> = {
@@ -27,6 +28,7 @@ const MATRIZ: Record<Role, Capability[]> = {
     "finance.manage",
     "finance.expenses",
     "metrics.view",
+    "agency.manage",
     "crm.manage",
     "crm.view",
     "appointments.manage",

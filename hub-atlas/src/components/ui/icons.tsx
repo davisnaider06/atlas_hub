@@ -227,3 +227,13 @@ export function IconTrendUp({ className }: IconProps) {
     </svg>
   );
 }
+
+export function IconAgents({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <rect x="4" y="8" width="16" height="11" rx="3" />
+      <path d="M12 8V4M9 4h6" />
+      <path d="M9 13v1.5M15 13v1.5M2 12v3M22 12v3" />
+    </svg>
+  );
+}
