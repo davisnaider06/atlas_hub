@@ -89,6 +89,11 @@ O diretório `/app/uploads` nasce como `nextjs:nodejs` (senão upload dá
 - **Desempenho dos SDRs** (`/dashboard/metrics`) — por SDR: vendas do mês vs meta
   (padrão R$10k) com progresso, comissão prevista, leads/clientes/reuniões. Meta
   e comissão editáveis inline. Atribuição via `Contact.ownerId`.
+- **Micro agency / Agentes de IA** (`/dashboard/agency`, só sócio) — gerencia o
+  time de agentes: Fila de decisões, Time (instruções e parâmetros versionados),
+  Tarefas, Funil próprio, Catálogo e Ajustes. O Hub NÃO executa agente: eles
+  rodam fora e falam por `/api/agency/v1`, cada um com a sua chave. Venda paga
+  vira cliente no CRM e contrato no Financeiro. Ver `hub-atlas/AGENCY.md`.
 - **Rotina** — tarefas + sugestões derivadas (leads parados, agenda do dia).
   Modal ao logar 1x/dia. Sócio/admin atribui tarefa a membros da equipe.
 - **Documentos** — dois usos: biblioteca interna da Atlas (scripts,
@@ -161,6 +166,12 @@ npm run dev     # http://localhost:3000
   com `db execute`, registrar com `migrate resolve`. **Abortar se o SQL vier
   vazio** (falha de conexão gera migration fantasma). Em prod o `migrate deploy`
   funciona normal.
+- **`loading.tsx` acima de tela com formulário trava a atualização.** No Next
+  16.2 (10 e 12), com um `loading.tsx` num segmento pai, a server action grava
+  mas a tela às vezes não atualiza até recarregar (6 de 16 cliques no teste; 0
+  de 16 sem ele). Por isso o do painel mora em `dashboard/(painel)/` e vale só
+  pra home. `leads`, `pipeline` e `appointments` ainda têm o seu; se alguma
+  tela dessas "não atualizar depois de salvar", a causa provável é essa.
 - **RBAC: nunca comparar papel fixo** (`role === "ADMIN"`). Usar
   `can(role, capacidade)`. Vários bugs vieram de comparações antigas que
   sobraram quando o sócio virou OWNER (rotas do Google, atendentes, webhook
